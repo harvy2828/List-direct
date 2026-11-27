@@ -2333,8 +2333,10 @@ function appendListYourHomeCTAs(grid, realCount) {
     const card = document.createElement('div');
     card.className = 'listing-card cta-list-card';
     card.style.cursor = 'pointer';
-    card.innerHTML = '<div class="listing-img" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(62,240,122,0.14),rgba(62,240,122,0.02))">'
-      + '<div style="font-size:3rem">🏡</div></div>'
+    card.innerHTML = '<div class="listing-img" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:linear-gradient(135deg,#0e2016,#0a0f0d)">'
+      + '<img src="/icon-192.png" style="width:46px;height:46px;border-radius:10px;margin-bottom:2px" onerror="this.style.display=\'none\'">'
+      + '<div style="font-family:\'Playfair Display\',serif;font-size:1.4rem;font-weight:900;color:#fff;letter-spacing:-0.5px;line-height:1">List<span style="color:#3ef07a">Direct</span></div>'
+      + '<div style="font-size:0.62rem;color:#7a9480;letter-spacing:2px;text-transform:uppercase">Your Home Here</div></div>'
       + '<div class="listing-body" style="text-align:center">'
       + '<div style="font-family:\'Playfair Display\',serif;font-size:1.05rem;font-weight:800;color:var(--green);margin-bottom:6px">' + m[0] + '</div>'
       + '<div style="font-size:0.84rem;color:var(--muted);margin-bottom:14px;line-height:1.4">' + m[1] + '</div>'
