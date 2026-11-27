@@ -2108,8 +2108,9 @@ async function runSearch() {
   window._searchStarted = null;
 
   // Combine all — platform always first
-  // For Canada: only show AI listings if no MLS results returned
-  const useAI = searchCountry === 'us' || (searchCountry === 'ca' && mlsListings.length === 0);
+  // Canada shows NO AI placeholder houses — real listings only, with
+  // "List your home" CTA cards behind them (see appendListYourHomeCTAs).
+  const useAI = searchCountry === 'us';
   const all = [...platformListings, ...mlsListings, ...verifiedMatches.filter(v => !platformListings.find(p => p.id === v.id) && !mlsListings.find(m => m.id === v.id)), ...(useAI ? aiListings.filter(l => {
     if (typeFilter !== 'all' && l.type !== typeFilter) return false;
     if (listingFilter === 'verified') return false;
@@ -2169,7 +2170,11 @@ function renderListings(list) {
   grid.innerHTML = '';
   document.getElementById('result-count').textContent = list.length;
 
-  if (!list.length) {
+  // On Canadian searches we always show "List your home" CTA cards behind
+  // any real results (since we don't carry Canadian MLS inventory yet).
+  const showCanadaCTAs = (typeof searchCountry !== 'undefined' && searchCountry === 'ca' && lastSearchQuery);
+
+  if (!list.length && !showCanadaCTAs) {
     grid.innerHTML = '<p style="color:var(--muted);padding:32px;grid-column:1/-1;text-align:center">No homes match your search. Try a different city or adjust your filters.</p>';
     return;
   }
@@ -2276,6 +2281,10 @@ function renderListings(list) {
     grid.appendChild(card);
     setTimeout(() => card.classList.add('visible'), 30 + i * 50);
   });
+
+  // Canada: append "List your home" CTA cards, always behind real results
+  if (showCanadaCTAs) appendListYourHomeCTAs(grid, list.length);
+
   // Re-apply saved hearts after render
   setTimeout(() => {
     document.querySelectorAll('.listing-fav[data-id]').forEach(btn => {
@@ -2302,6 +2311,39 @@ function renderListings(list) {
       }
     }
   }, 300);
+}
+
+// ── "List your home" CTA cards (Canada searches) ──────────────
+function appendListYourHomeCTAs(grid, realCount) {
+  const div = document.createElement('div');
+  div.className = 'section-divider';
+  div.innerHTML = '<span>🏡 Be the First to List in This Area</span>';
+  grid.appendChild(div);
+  const msgs = [
+    ['List your home here', 'Sell for just 1% at closing — no agent fees'],
+    ['Your home could be first', 'Appear at the top of every search in your area'],
+    ['Sell on your terms', 'AI prices it, writes the listing, and reviews every offer'],
+    ['Keep more of your sale', 'Or use a certified agent with guaranteed cash back'],
+    ['No commissions, no games', 'List direct and save thousands'],
+    ['Ready when you are', 'Start your free listing in minutes']
+  ];
+  const n = realCount > 0 ? 3 : 6;
+  for (let i = 0; i < n; i++) {
+    const m = msgs[i % msgs.length];
+    const card = document.createElement('div');
+    card.className = 'listing-card cta-list-card';
+    card.style.cursor = 'pointer';
+    card.innerHTML = '<div class="listing-img" style="display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(62,240,122,0.14),rgba(62,240,122,0.02))">'
+      + '<div style="font-size:3rem">🏡</div></div>'
+      + '<div class="listing-body" style="text-align:center">'
+      + '<div style="font-family:\'Playfair Display\',serif;font-size:1.05rem;font-weight:800;color:var(--green);margin-bottom:6px">' + m[0] + '</div>'
+      + '<div style="font-size:0.84rem;color:var(--muted);margin-bottom:14px;line-height:1.4">' + m[1] + '</div>'
+      + '<button style="width:100%;background:var(--green);color:#0a0f0d;border:none;padding:10px;border-radius:50px;font-weight:700;font-size:0.85rem;cursor:pointer;font-family:\'DM Sans\',sans-serif">List Your Home Free →</button>'
+      + '</div>';
+    card.addEventListener('click', () => { if (typeof openPM === 'function') openPM(); else window.location.href = 'listdirect-list.html'; });
+    grid.appendChild(card);
+    setTimeout(() => card.classList.add('visible'), 30 + (realCount + i) * 50);
+  }
 }
 
 // ── Photo Lightbox ────────────────────────────────────────────
