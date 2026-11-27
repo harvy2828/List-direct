@@ -1606,7 +1606,7 @@ function openAgentPaymentModal() {
     const elements = agentStripe.elements({
       appearance: { theme: 'night', variables: { colorPrimary: '#f5c842', colorBackground: '#111810', colorText: '#e8f0e9', colorDanger: '#e85454', borderRadius: '12px' } }
     });
-    agentCardEl = elements.create('card');
+    agentCardEl = elements.create('card', { hidePostalCode: true });
     agentCardEl.mount('#agent-card-element');
     agentCardEl.on('change', e => {
       document.getElementById('agent-card-errors').textContent = e.error ? e.error.message : '';

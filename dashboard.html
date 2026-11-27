@@ -1726,7 +1726,7 @@ function openPaymentModal() {
     const elements = stripeInstance.elements({
       appearance: { theme: 'night', variables: { colorPrimary: '#3ef07a', colorBackground: '#111810', colorText: '#e8f0e9', colorDanger: '#e85454', borderRadius: '12px' } }
     });
-    cardElement = elements.create('card');
+    cardElement = elements.create('card', { hidePostalCode: true });
     cardElement.mount('#card-element');
     cardElement.on('change', e => {
       document.getElementById('card-errors').textContent = e.error ? e.error.message : '';
