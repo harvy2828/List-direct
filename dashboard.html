@@ -1652,9 +1652,18 @@ async function submitNewPassword() {
     <div style="font-size:0.85rem;color:var(--muted);margin-bottom:24px">ListDirect charges 1% of your final sale price at closing</div>
 
     <!-- Sale price input -->
-    <div style="margin-bottom:16px">
-      <label style="display:block;font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:6px">Final Sale Price</label>
-      <input type="text" id="pm-sale-price" placeholder="e.g. $500,000" oninput="formatPriceInput(this);updateFeeAmount()" style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:12px 16px;border-radius:12px;font-size:0.95rem;font-family:'DM Sans',sans-serif;outline:none"/>
+    <div style="margin-bottom:16px;display:flex;gap:10px">
+      <div style="flex:2">
+        <label style="display:block;font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:6px">Final Sale Price</label>
+        <input type="text" id="pm-sale-price" placeholder="e.g. $500,000" oninput="formatPriceInput(this);updateFeeAmount()" style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:12px 16px;border-radius:12px;font-size:0.95rem;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box"/>
+      </div>
+      <div style="flex:1">
+        <label style="display:block;font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:6px">Currency</label>
+        <select id="pm-currency" style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:12px 10px;border-radius:12px;font-size:0.95rem;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box">
+          <option value="usd">USD</option>
+          <option value="cad">CAD</option>
+        </select>
+      </div>
     </div>
 
     <!-- Fee display -->
@@ -1785,24 +1794,38 @@ async function submitPayment() {
   btn.textContent = 'Processing...';
   btn.disabled = true;
   
+  const currency = (document.getElementById('pm-currency') || {}).value || 'usd';
   try {
     const res = await fetch('/api/payments/create-intent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-      body: JSON.stringify({ sale_price: salePrice, payment_type: 'card', user_id: currentUser?.id })
+      body: JSON.stringify({ sale_price: salePrice, payment_type: 'card', user_id: currentUser?.id, email: currentUser?.email, currency })
     });
     const data = await res.json();
-    
+
     const result = await stripeInstance.confirmCardPayment(data.client_secret, {
       payment_method: { card: cardElement }
     });
-    
+
     if (result.error) {
       document.getElementById('card-errors').textContent = result.error.message;
       btn.textContent = 'Submit Payment →';
       btn.disabled = false;
     } else {
-      showToast('✅ Payment successful! Thank you.', 'success');
+      // Tell the server it succeeded → marks it paid + sends the receipt email
+      await fetch('/api/payments/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ intent_id: data.intent_id })
+      }).catch(() => {});
+      // Reset the form so nothing stale is left behind
+      try { cardElement.clear(); } catch(e) {}
+      document.getElementById('pm-sale-price').value = '';
+      document.getElementById('pm-agree').checked = false;
+      document.getElementById('card-errors').textContent = '';
+      btn.textContent = 'Submit Payment →';
+      btn.disabled = false;
+      showToast('✅ Payment successful! A receipt is on its way to your email.', 'success');
       closePaymentModal();
     }
   } catch(e) {

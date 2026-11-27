@@ -1060,14 +1060,16 @@ app.post('/api/payments/create-intent', async (req, res) => {
   if (!token) return res.status(401).json({ error: 'Not authenticated' });
   
   try {
+    const currency = (req.body.currency || 'usd').toLowerCase();
     const fee = Math.round(sale_price * 0.01 * 100); // 1% in cents
     const paymentIntent = await stripe.paymentIntents.create({
       amount: fee,
-      currency: 'usd',
+      currency,
+      receipt_email: req.body.email || undefined,
       metadata: { user_id, listing_id, type: 'seller_platform_fee', sale_price: sale_price.toString() }
     });
-    
-    // Save payment record to Supabase
+
+    // Save payment record to Supabase (marked paid later by /api/payments/confirm)
     await db.from('payments').insert({
       user_id,
       listing_id,
@@ -1077,15 +1079,8 @@ app.post('/api/payments/create-intent', async (req, res) => {
       payment_method: payment_type,
       stripe_intent_id: paymentIntent.id
     });
-    
-    // Notify admin of new payment
-    await sendEmail({
-      to: 'infolistdirect@gmail.com',
-      subject: '💰 New Payment Initiated — Seller Platform Fee',
-      html: `<div style="font-family:Arial,sans-serif;background:#0a0f0d;color:#e8f0e9;padding:24px;border-radius:12px"><h2 style="color:#3ef07a">New Seller Payment</h2><p>Amount: <strong>$${(fee/100).toLocaleString()}</strong></p><p>Sale Price: <strong>$${parseInt(sale_price).toLocaleString()}</strong></p><p>Method: <strong>${payment_type}</strong></p><a href="https://listdirect.ai/admin.html" style="background:#3ef07a;color:#0a0f0d;padding:10px 20px;border-radius:50px;text-decoration:none;font-weight:700;display:inline-block;margin-top:12px">View in Admin →</a></div>`
-    });
-    
-    res.json({ client_secret: paymentIntent.client_secret, amount: fee });
+
+    res.json({ client_secret: paymentIntent.client_secret, intent_id: paymentIntent.id, amount: fee, currency });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1098,13 +1093,15 @@ app.post('/api/payments/agent-fee', async (req, res) => {
   if (!token) return res.status(401).json({ error: 'Not authenticated' });
   
   try {
+    const currency = (req.body.currency || 'usd').toLowerCase();
     const fee = Math.round(commission_amount * 0.10 * 100); // 10% in cents
     const paymentIntent = await stripe.paymentIntents.create({
       amount: fee,
-      currency: 'usd',
+      currency,
+      receipt_email: req.body.email || undefined,
       metadata: { agent_id, deal_id, type: 'agent_referral_fee', commission: commission_amount.toString() }
     });
-    
+
     await db.from('payments').insert({
       user_id: agent_id,
       amount: fee / 100,
@@ -1113,11 +1110,62 @@ app.post('/api/payments/agent-fee', async (req, res) => {
       payment_method: payment_type,
       stripe_intent_id: paymentIntent.id
     });
-    
-    res.json({ client_secret: paymentIntent.client_secret, amount: fee });
+
+    res.json({ client_secret: paymentIntent.client_secret, intent_id: paymentIntent.id, amount: fee, currency });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// ── Stripe: Confirm a payment succeeded → mark paid + send receipt ──
+app.post('/api/payments/confirm', async (req, res) => {
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  if (!token) return res.status(401).json({ error: 'Not authenticated' });
+  const { intent_id } = req.body;
+  if (!intent_id) return res.status(400).json({ error: 'Missing intent_id' });
+  try {
+    // Verify with Stripe that the money actually went through (can't be faked client-side)
+    const pi = await stripe.paymentIntents.retrieve(intent_id);
+    if (pi.status !== 'succeeded') return res.status(400).json({ error: 'Payment not completed', status: pi.status });
+
+    await db.from('payments').update({ status: 'paid' }).eq('stripe_intent_id', intent_id);
+
+    const amount = (pi.amount_received || pi.amount || 0) / 100;
+    const curr = (pi.currency || 'usd').toUpperCase();
+    const isAgent = (pi.metadata && pi.metadata.type) === 'agent_referral_fee';
+    const label = isAgent ? 'Agent Referral Fee (10%)' : 'Seller Platform Fee (1%)';
+
+    // Who paid — prefer the logged-in user's email
+    let payerEmail = pi.receipt_email || null;
+    try { const { data: { user } } = await supabase.auth.getUser(token); if (user && user.email) payerEmail = user.email; } catch (e) {}
+
+    // Receipt to the payer
+    if (payerEmail) {
+      await sendEmail({
+        to: payerEmail,
+        subject: '✅ Payment Received — Your ListDirect Receipt',
+        html: emailWrap(`
+          <h2 style="color:#3ef07a;margin:0 0 8px">Payment received — thank you!</h2>
+          <p style="color:#7a9480;margin:0 0 16px">Your payment to ListDirect is complete. Here is your receipt.</p>
+          <div style="background:#141c16;border:1px solid #1f2d22;border-radius:12px;padding:20px;margin-bottom:16px">
+            <p style="color:#e8f0e9;margin:0 0 8px"><strong style="color:#3ef07a">${label}</strong></p>
+            <p style="color:#e8f0e9;margin:0 0 8px">Amount paid: <strong>$${amount.toLocaleString()} ${curr}</strong></p>
+            <p style="color:#7a9480;margin:0;font-size:0.82rem">Receipt #: ${intent_id}</p>
+            <p style="color:#7a9480;margin:4px 0 0;font-size:0.82rem">Date: ${new Date().toLocaleDateString()}</p>
+          </div>
+          <p style="color:#3d5240;font-size:0.8rem">Questions? Email infolistdirect@gmail.com</p>`)
+      }).catch(() => {});
+    }
+
+    // Notify the owner it's DONE (not just initiated)
+    await sendEmail({
+      to: 'infolistdirect@gmail.com',
+      subject: '✅ Payment COMPLETED — ' + label,
+      html: emailWrap(`<h2 style="color:#3ef07a;margin:0 0 8px">Payment completed</h2><p style="color:#e8f0e9;margin:0 0 6px">${label}</p><p style="color:#e8f0e9;margin:0 0 6px">Amount: <strong>$${amount.toLocaleString()} ${curr}</strong></p><p style="color:#7a9480;margin:0">Payer: ${payerEmail || 'n/a'}</p>`)
+    }).catch(() => {});
+
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ── Mark Check Payment ────────────────────────────────────────

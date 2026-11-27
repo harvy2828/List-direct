@@ -1455,9 +1455,18 @@ async function handleAgentForgotPassword() {
     <div style="font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:900;color:var(--white);margin-bottom:6px">Pay Referral Fee</div>
     <div style="font-size:0.85rem;color:var(--muted);margin-bottom:24px">ListDirect charges 10% of your commission on deals closed through our platform</div>
 
-    <div style="margin-bottom:16px">
-      <label style="display:block;font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:6px">Your Commission Amount</label>
-      <input type="text" id="apm-commission" placeholder="e.g. $25,000" oninput="formatAgentFee(this)" style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:12px 16px;border-radius:12px;font-size:0.95rem;font-family:'DM Sans',sans-serif;outline:none"/>
+    <div style="margin-bottom:16px;display:flex;gap:10px">
+      <div style="flex:2">
+        <label style="display:block;font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:6px">Your Commission Amount</label>
+        <input type="text" id="apm-commission" placeholder="e.g. $25,000" oninput="formatAgentFee(this)" style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:12px 16px;border-radius:12px;font-size:0.95rem;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box"/>
+      </div>
+      <div style="flex:1">
+        <label style="display:block;font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:6px">Currency</label>
+        <select id="apm-currency" style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:12px 10px;border-radius:12px;font-size:0.95rem;font-family:'DM Sans',sans-serif;outline:none;box-sizing:border-box">
+          <option value="cad">CAD</option>
+          <option value="usd">USD</option>
+        </select>
+      </div>
     </div>
 
     <div style="background:var(--redlow);border:1px solid rgba(232,84,84,0.2);border-radius:12px;padding:16px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center">
@@ -1654,11 +1663,12 @@ async function submitAgentPayment() {
   btn.textContent = 'Processing...';
   btn.disabled = true;
 
+  const agentCurrency = (document.getElementById('apm-currency') || {}).value || 'usd';
   try {
     const res = await fetch('/api/payments/agent-fee', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-      body: JSON.stringify({ commission_amount: commission, payment_type: 'card', agent_id: currentUser?.id })
+      body: JSON.stringify({ commission_amount: commission, payment_type: 'card', agent_id: currentUser?.id, email: currentUser?.email, currency: agentCurrency })
     });
     const data = await res.json();
 
@@ -1671,7 +1681,17 @@ async function submitAgentPayment() {
       btn.textContent = 'Submit Payment →';
       btn.disabled = false;
     } else {
-      showToast('✅ Referral fee paid! Thank you.', 'success');
+      await fetch('/api/payments/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ intent_id: data.intent_id })
+      }).catch(() => {});
+      try { agentCardEl.clear(); } catch(e) {}
+      var apmC = document.getElementById('apm-commission'); if (apmC) apmC.value = '';
+      document.getElementById('agent-card-errors').textContent = '';
+      btn.textContent = 'Submit Payment →';
+      btn.disabled = false;
+      showToast('✅ Referral fee paid! A receipt is on its way to your email.', 'success');
       closeAgentPaymentModal();
     }
   } catch(e) {
