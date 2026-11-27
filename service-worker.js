@@ -1,4 +1,4 @@
-const CACHE_NAME = 'listdirect-v22';
+const CACHE_NAME = 'listdirect-v24';
 const ASSETS = [
   '/icon-192.png',
   '/icon-512.png',
