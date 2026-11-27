@@ -294,6 +294,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;display:flex;align-items:cen
           <button class="dash-nav-item" onclick="showPanel('saved',this)"><span class="dni-icon">❤️</span> Saved Homes</button>
           <button class="dash-nav-item" onclick="showPanel('inquiries',this)"><span class="dni-icon">💬</span> Inquiries <span id="inquiry-nav-badge" style="display:none;background:var(--red);color:white;font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:50px;margin-left:auto">0</span></button>
           <button class="dash-nav-item" onclick="showPanel('offers',this);loadOffersPanel()"><span class="dni-icon">💰</span> Offers <span id="offers-nav-badge" style="display:none;background:var(--red);color:white;font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:50px;margin-left:auto">0</span></button>
+          <button class="dash-nav-item" onclick="openPaymentModal()"><span class="dni-icon">💵</span> Pay Your 1% Fee</button>
           <button class="dash-nav-item" onclick="showPanel('settings',this)"><span class="dni-icon">⚙️</span> Settings</button>
           <button class="dash-nav-item" onclick="handleSignOut()" style="margin-top:8px;color:var(--red)"><span class="dni-icon">🚪</span> Sign Out</button>
         </div>
@@ -320,6 +321,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;display:flex;align-items:cen
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px">
               <div class="quick-actions-grid" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px">
                 <button class="btn-sm btn-sm-green" onclick="showPanel('new-listing',null)">➕ List a Home</button>
+                <button class="btn-sm" style="background:var(--gold,#f5c842);color:#1a1200;border:none;font-weight:700" onclick="openPaymentModal()">💵 Home Sold? Pay 1%</button>
                 <button class="btn-sm btn-sm-outline" onclick="window.location.href='index.html?scroll=calculator'">💰 Savings Calc</button>
                 <button class="btn-sm btn-sm-outline" onclick="window.location.href='index.html?scroll=mortgage'">💵 Mortgage Calc</button>
                 <button class="btn-sm btn-sm-outline" onclick="window.location.href='index.html?scroll=search'">🔍 Search Homes</button>
